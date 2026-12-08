@@ -56,8 +56,11 @@ test('real organizer approves four synthetic entrants, publishes, initializes kn
     result(await read.from('competitions').update({status:'published'}).eq('id',comp.id).select('id').single(),'publish under real organizer authorization');
     const initialize = await operator.post('/api/events/'+event.id+'/initialize',{data:{participantIds:participants.map(p=>p.id)}});
     assert.ok(initialize.ok(),'initialize persisted bracket '+initialize.status());
-    const {data: matches} = await service.from('matches').select('id').eq('event_id',event.id).throwOnError();
-    assert.equal(matches.length,3,'four-entry bracket persists two semifinals and a final');
+    const {data: matches} = await service.from('matches').select('id,rounds(name),match_participants(participant_id)').eq('event_id',event.id).throwOnError();
+    assert.deepEqual(matches.map(m=>m.rounds.name).sort(),['Final','Semi-Finals','Semi-Finals','Third Place'],'default knockout includes the bronze playoff');
+    const semifinals=matches.filter(m=>m.rounds.name==='Semi-Finals');
+    assert.deepEqual(semifinals.map(m=>m.match_participants.length),[2,2],'four entrants are paired across two concrete semifinals');
+    assert.deepEqual(semifinals.flatMap(m=>m.match_participants.map(p=>p.participant_id)).sort(),participants.map(p=>p.id).sort(),'every accepted entrant is seeded exactly once');
     const live = await guest.get(within(app, '/live/'+slug+'/'+comp.id));
     assert.equal(live.status(),200,'signed-out public live document loads');
     // HTTP status does not prove hydrated public results or semifinal propagation.
