@@ -288,7 +288,27 @@ export default function EventDetailPage() {
   const progSvc = new ProgressionService();
   const memberSvc = new MemberService();
 
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [matchEditorScope, setMatchEditorScope] = useState<string | null>(null);
+  const [matchPermissionRevision, setMatchPermissionRevision] = useState(0);
+  const memberId = currentMember?.id;
+  const orgId = currentOrg?.slug === params.orgSlug ? currentOrg?.id : undefined;
+  const editorScope = memberId && orgId ? JSON.stringify([memberId, orgId, matchPermissionRevision]) : null;
+  const isAdmin = editorScope !== null && matchEditorScope === editorScope;
+
+  useEffect(() => {
+    if (!memberId || !orgId || !editorScope) return;
+    let active = true;
+    void canEditMatches(memberId, orgId).then((allowed) => {
+      if (active) setMatchEditorScope(allowed ? editorScope : null);
+    });
+    return () => { active = false; };
+  }, [memberId, orgId, editorScope]);
+
+  useEffect(() => {
+    const recheck = () => setMatchPermissionRevision((revision) => revision + 1);
+    window.addEventListener("focus", recheck);
+    return () => window.removeEventListener("focus", recheck);
+  }, []);
   const [canAdvance, setCanAdvance] = useState(false);
 
   const participantRecipients = async (sourceParticipants = participants) =>
@@ -304,6 +324,7 @@ export default function EventDetailPage() {
     );
 
   const refresh = async () => {
+    setMatchPermissionRevision((revision) => revision + 1);
     const detail = await evtSvc.getDetail(eventId);
     setEvent(detail.event);
     if (detail.event) {
@@ -327,19 +348,15 @@ export default function EventDetailPage() {
       }
       const nextPhaseIdx = detail.stages.findIndex((s) => s.id === nextSelectedId);
       const hasNextPhase = !!plan?.phases?.[nextPhaseIdx];
-      const permissionChecks = await Promise.all([
-        currentMember && currentOrg ? canEditMatches(currentMember.id, currentOrg.id) : Promise.resolve(false),
-        nextSelectedId && hasNextPhase
-          ? progSvc.canAdvance(detail.event.id, nextSelectedId).catch(() => false)
-          : Promise.resolve(false),
-      ]);
-      setIsAdmin(permissionChecks[0]);
+      const canAdvancePhase = nextSelectedId && hasNextPhase
+        ? await progSvc.canAdvance(detail.event.id, nextSelectedId).catch(() => false)
+        : false;
       setOtherEvents(detail.otherEvents);
       if (nextSelectedId) {
         const nextPhase = (plan?.phases && nextPhaseIdx >= 0 && nextPhaseIdx < plan.phases.length) ? plan.phases[nextPhaseIdx] : null;
         const canAdv =
           detail.stages.some((s) => s.id === nextSelectedId) &&
-          nextPhase !== null && permissionChecks[1];
+          nextPhase !== null && canAdvancePhase;
         setCanAdvance(canAdv);
       }
     }

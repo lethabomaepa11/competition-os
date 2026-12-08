@@ -1,0 +1,38 @@
+name: Disposable tournament integration
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    name: integration (${{ matrix.viewport }})
+    strategy:
+      fail-fast: false
+      matrix:
+        viewport: [desktop, narrow]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      TOURNAMENT_VIEWPORT: ${{ matrix.viewport }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1
+        with:
+          version: "2.54.11"
+      - run: npm ci
+      - name: Install headless Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run isolated integration
+        run: bash scripts/tournament-integration.sh
+      - name: Stop disposable Supabase
+        if: always()
+        run: if [[ -d "$RUNNER_TEMP/tournament-stack/supabase" ]]; then (cd "$RUNNER_TEMP/tournament-stack" && supabase stop --no-backup); fi
