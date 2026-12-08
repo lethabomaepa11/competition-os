@@ -15,6 +15,9 @@ const read = createClient(db, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth:
 function result(reply, step) { assert.equal(reply.error, null, step + ': ' + reply.error?.message); return reply.data; }
 const password = 'Fake-Fixture-Password-3715!';
 const tag = randomUUID().slice(0, 8);
+const viewportName = process.env.TOURNAMENT_VIEWPORT ?? 'desktop';
+const viewports = {desktop: {width: 1440,height: 900}, narrow: {width: 390,height: 844}};
+assert.ok(Object.hasOwn(viewports,viewportName),'known fixture viewport');
 const within = (origin, path) => new URL(path, origin).href;
 
 test('real organizer approves four synthetic entrants, publishes, initializes knockout, then confirms a semifinal score and signed-out public result', async () => {
@@ -69,8 +72,8 @@ test('real organizer approves four synthetic entrants, publishes, initializes kn
 
     // Do not reuse request cookies: the operator must sign in through the actual form.
     browser = await chromium.launch();
-    const scoringContext = await browser.newContext();
-    const publicContext = await browser.newContext();
+    const scoringContext = await browser.newContext({viewport:viewports[viewportName]});
+    const publicContext = await browser.newContext({viewport:viewports[viewportName]});
     for (const context of [scoringContext, publicContext]) {
       await context.route('**/*', route => {
         const origin = new URL(route.request().url()).origin;
@@ -86,12 +89,21 @@ test('real organizer approves four synthetic entrants, publishes, initializes kn
     await page.goto(app+'/login?redirect='+encodeURIComponent(eventRoute));
     await page.getByLabel('Email address').fill(owner.email);
     await page.getByLabel('Password', {exact:true}).fill(password);
-    await page.getByRole('button',{name:/^sign in/i}).click();
+    await page.getByRole('button',{name:/sign in/i}).click();
     await expect(page).toHaveURL(app+eventRoute);
     const matchesTab = page.getByRole('tab',{name:/^Matches /});
     await matchesTab.click();
-    const matchRow = page.getByRole('row').filter({hasText:winner.display_name}).filter({hasText:loser.display_name});
-    await matchRow.getByRole('button',{name:/^score$/i}).click();
+    const matchRow = page.locator(`tr[data-row-key="${semifinal.id}"]`);
+    try {
+      await expect(matchRow).toBeVisible();
+      await expect(matchRow).toContainText(winner.display_name);
+      await expect(matchRow).toContainText(loser.display_name);
+      await matchRow.getByText('Score',{exact:true}).click({timeout:10000});
+    } catch (error) {
+      console.error('Synthetic scoring diagnose:', JSON.stringify({viewportName, tabs:await page.getByRole('tab').allTextContents(), rows:await page.getByRole('row').allTextContents(), notices:await page.getByRole('alert').allTextContents()}).slice(0,2200));
+      throw error;
+    }
+    // The score control includes a decorative icon, so match its visible label.
     const scoreDialog = page.getByRole('dialog').filter({hasText:'Submit Result'});
     const increase = name => scoreDialog.getByText(name,{exact:true}).locator('../..').locator('button').last();
     await increase(winner.display_name).click();
