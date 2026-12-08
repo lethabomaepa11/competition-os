@@ -18,7 +18,7 @@ cleanup() {
   rm -f "$log"
 }
 trap cleanup EXIT
-(cd "$stack" && supabase start -x studio,analytics,logflare,vector,imgproxy,edge-runtime)
+(cd "$stack" && supabase start -x studio,analytics,logflare,vector,imgproxy,edge-runtime >/dev/null)
 export NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
 fields=$(cd "$stack" && supabase status --output json)
 export NEXT_PUBLIC_SUPABASE_ANON_KEY=$(node -e 'let s=""; process.stdin.on("data",d=>s+=d).on("end",()=>{let j=JSON.parse(s);process.stdout.write(j.ANON_KEY||j.PUBLISHABLE_KEY||"")})' <<< "$fields")

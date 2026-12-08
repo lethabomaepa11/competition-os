@@ -26,10 +26,11 @@ test('real organizer approves four synthetic entrants, publishes, initializes kn
       result(await service.from('profiles').upsert({id:account.id,email,display_name:name,account_type}), 'upsert local profile');
       return {id:account.id,email};
     };
-    const owner = await user('Owner', 'operator');
     const slug = 'knockout-' + tag;
-    const org = result(await service.from('organizations').insert({name:'QA tournament team',slug}).select().single(),'seed organization');
-    result(await service.from('organization_members').upsert({organization_id:org.id,member_id:owner.id,role:'owner'},{onConflict:'organization_id,member_id'}),'seed owner');
+    const owner = {email: 'owner-' + tag + '@example.test'};
+    const signup = await operator.post('/api/auth/register',{data:{email:owner.email,password,displayName:'QA Operator',accountType:'operator',organizationName:slug,sendCredentials:false}});
+    assert.equal(signup.status(),200,'sign up via the real organizer onboarding route');
+    const org = result(await service.from('organizations').select('id').eq('slug',slug).single(),'onboarding created the organization');
     const comp = result(await service.from('competitions').insert({organization_id:org.id,name:'Disposable Knockout '+tag,visibility:'public',status:'draft'}).select().single(),'seed competition');
     const event = result(await service.from('events').insert({competition_id:comp.id,name:'Fixture knockout',participant_type:'individual',format:'single_elimination',max_participants:4,status:'open',registration_policy:'approval_required'}).select().single(),'seed event');
     for (const name of ['EntrantA','EntrantB','EntrantC','EntrantD']) {
