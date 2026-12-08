@@ -1,0 +1,7 @@
+# Disposable tournament integration
+
+Pull requests to main run this job on a disposable Linux GitHub runner. It uses a fresh local Docker/Supabase project and synthetic example.test users; it does not read repository secrets, use production, send email, or deploy. Approved enrollment and bracket generation are exercised through actual authenticated HTTP routes. The organizer publish update goes directly through normal authenticated PostgREST/RLS, not the UI. Only fixture creation and independent persistence checks use the local service role. The public route check is an HTTP smoke, not a hydrated standings assertion.
+
+Next browser gate: log in through the real form, approve four pending registrations, publish, initialize the bracket, score a semifinal 2–1, reload the organizer view and check persisted final placement, then open a separate signed-out browser context and verify confirmed score and winner on the public live page without organizer controls. Keep browser destinations loopback; never intercept Auth, registrations, match writes, or public projection. No provider is configured; optional notification behavior is outside these checks. Do not treat the existing fixture-only browser results as this test passing.
+
+The workflow uses pinned actions and a temporary CLI-generated project with the repository migrations. Never start or reset this fixture against a linked Supabase project.
