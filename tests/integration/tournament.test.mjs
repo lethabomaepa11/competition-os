@@ -105,7 +105,14 @@ test('real organizer approves four synthetic entrants, publishes, initializes kn
     }
     // The score control includes a decorative icon, so match its visible label.
     const scoreDialog = page.getByRole('dialog').filter({hasText:'Submit Result'});
-    const increase = name => scoreDialog.getByText(name,{exact:true}).locator('../..').locator('button').last();
+    await expect(scoreDialog.getByText('Enter Match Result',{exact:true})).toBeVisible();
+    const increase = name => scoreDialog.getByRole('button',{name:'Increase score for '+name,exact:true});
+    try {
+      await expect(increase(winner.display_name)).toBeVisible({timeout:15000});
+    } catch (error) {
+      console.error('Synthetic scoring dialog:', (await scoreDialog.innerText()).slice(0,800));
+      throw error;
+    }
     await increase(winner.display_name).click();
     await increase(winner.display_name).click();
     await increase(loser.display_name).click();
@@ -136,7 +143,17 @@ test('real organizer approves four synthetic entrants, publishes, initializes kn
     await expect(publicPage.getByText('Recent Results',{exact:true})).toBeVisible();
     const publicResult = publicPage.getByRole('row').filter({hasText:winner.display_name+': 2'}).filter({hasText:loser.display_name+': 1'});
     await expect(publicResult.getByRole('cell',{name:winner.display_name,exact:true})).toBeVisible();
-    await expect(publicPage.getByRole('button',{name:/^(score|resume|submit result|undo)$/i})).toHaveCount(0);
+    await expect(publicPage.getByRole('button').filter({hasText:/^(score|resume|submit result|undo)$/i})).toHaveCount(0);
+
+    const otherSemi = page.locator(`tr[data-row-key="${semifinals[1].id}"]`);
+    await expect(otherSemi.getByText('Score',{exact:true})).toBeVisible();
+    const membership = result(await service.from('organization_members').select('id').eq('organization_id',org.id).eq('role','owner').single(),'find synthetic organizer membership');
+    result(await service.from('organization_members').update({role:'member'}).eq('id',membership.id).select('id').single(),'change the disposable organizer role');
+    const permissionRecheck = page.waitForResponse(res => new URL(res.url()).pathname === '/api/org_members/crud/GetWhere');
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    assert.ok((await permissionRecheck).ok(),'focusing the open page rechecks membership');
+    await expect(otherSemi.getByText('Score',{exact:true})).toHaveCount(0);
+    await expect(matchRow).toContainText(winner.display_name+': 2');
   } finally {
     await browser?.close();
     await guest.dispose();

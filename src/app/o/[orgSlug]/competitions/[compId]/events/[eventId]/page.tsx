@@ -289,9 +289,10 @@ export default function EventDetailPage() {
   const memberSvc = new MemberService();
 
   const [matchEditorScope, setMatchEditorScope] = useState<string | null>(null);
+  const [matchPermissionRevision, setMatchPermissionRevision] = useState(0);
   const memberId = currentMember?.id;
   const orgId = currentOrg?.slug === params.orgSlug ? currentOrg?.id : undefined;
-  const editorScope = memberId && orgId ? JSON.stringify([memberId, orgId]) : null;
+  const editorScope = memberId && orgId ? JSON.stringify([memberId, orgId, matchPermissionRevision]) : null;
   const isAdmin = editorScope !== null && matchEditorScope === editorScope;
 
   useEffect(() => {
@@ -302,6 +303,12 @@ export default function EventDetailPage() {
     });
     return () => { active = false; };
   }, [memberId, orgId, editorScope]);
+
+  useEffect(() => {
+    const recheck = () => setMatchPermissionRevision((revision) => revision + 1);
+    window.addEventListener("focus", recheck);
+    return () => window.removeEventListener("focus", recheck);
+  }, []);
   const [canAdvance, setCanAdvance] = useState(false);
 
   const participantRecipients = async (sourceParticipants = participants) =>
@@ -317,6 +324,7 @@ export default function EventDetailPage() {
     );
 
   const refresh = async () => {
+    setMatchPermissionRevision((revision) => revision + 1);
     const detail = await evtSvc.getDetail(eventId);
     setEvent(detail.event);
     if (detail.event) {

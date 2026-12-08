@@ -652,6 +652,7 @@ export function MatchListView({
                         <Button
                           shape="circle"
                           size="large"
+                          aria-label={`Decrease score for ${name}`}
                           icon={<MinusOutlined />}
                           onClick={() =>
                             handleScoreChange(
@@ -664,6 +665,7 @@ export function MatchListView({
                           shape="circle"
                           size="large"
                           type="primary"
+                          aria-label={`Increase score for ${name}`}
                           icon={<PlusOutlined />}
                           onClick={() =>
                             handleScoreChange(
