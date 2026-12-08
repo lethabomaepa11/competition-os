@@ -23,6 +23,8 @@ jobs:
         with:
           version: "2.54.11"
       - run: npm ci
+      - name: Install headless Chromium
+        run: npx playwright install --with-deps chromium
       - name: Run isolated integration
         run: bash scripts/tournament-integration.sh
       - name: Stop disposable Supabase
